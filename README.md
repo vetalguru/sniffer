@@ -165,3 +165,7 @@ ctest --test-dir build
 | Coverage | `-DSNIFFER_COVERAGE=ON`, then gcovr |
 
 CI runs all of them, and also the tests on big-endian and 32-bit machines.
+
+## License
+
+[MIT](LICENSE)
