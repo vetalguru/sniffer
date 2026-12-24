@@ -15,6 +15,7 @@ add_executable(sniffer_tests
     bytes_test.cpp
     decode_test.cpp
     dns_test.cpp
+    filter_test.cpp
     options_test.cpp
     pcap_test.cpp
     printer_test.cpp)
@@ -25,3 +26,11 @@ gtest_discover_tests(sniffer_tests DISCOVERY_TIMEOUT 60)
 add_test(NAME program_runs COMMAND sniffer --utc -c 1 -r ${CMAKE_CURRENT_SOURCE_DIR}/data/home.pcap)
 set_tests_properties(program_runs PROPERTIES
     PASS_REGULAR_EXPRESSION "^22:13:20\\.000000 ARP who-has 192\\.0\\.2\\.1 tell 192\\.0\\.2\\.10\n$")
+
+# The same filters must choose the same packets in tcpdump. Without tcpdump this check is left to the CI.
+find_program(TCPDUMP tcpdump)
+if(TCPDUMP)
+    add_test(NAME filters_match_tcpdump
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/compare_filters.sh $<TARGET_FILE:sniffer> ${TCPDUMP}
+                ${CMAKE_CURRENT_SOURCE_DIR}/data)
+endif()

@@ -2,8 +2,8 @@
 
 Passive network analyzer for Linux. It only reads traffic: it never sends or changes a packet.
 
-It decodes Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6 and DNS, and reads and writes pcap files. Filters,
-live capture and a home network monitor come next.
+It decodes Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6 and DNS, and reads and writes pcap files. Live
+capture and a home network monitor come next.
 
 ```console
 $ sniffer -r capture.pcap
@@ -13,6 +13,20 @@ $ sniffer -r capture.pcap
 22:13:20.375000 IP 192.0.2.1.53 > 192.0.2.10.40000: DNS 4660 A? www.example.com. -> CNAME cdn.example.net., A 198.51.100.20 (108)
 22:13:20.500000 IP 192.0.2.10.50000 > 198.51.100.20.443: Flags [S], seq 1000, win 8192, length 0
 ```
+
+## Filters
+
+A filter chooses packets in a subset of the tcpdump language:
+
+```sh
+sniffer -r capture.pcap 'udp port 53'
+sniffer -r capture.pcap 'host 192.0.2.10 and not (port 80 or 443)'
+sniffer -r capture.pcap -w dns.pcap 'port 53'
+```
+
+As in tcpdump, `and` and `or` have the same precedence and are taken from left to right. Unlike in tcpdump, a filter sees
+through VLAN tags and IPv6 extension headers, and takes numbers only: no host, network or service names. `sniffer --help`
+lists the conditions. The tests compare 47 filters with tcpdump.
 
 ## Build
 

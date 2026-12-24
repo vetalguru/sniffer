@@ -3,8 +3,9 @@
 #
 # Usage: tools/fuzz.sh <build directory> <seconds>
 set -euo pipefail
-build="$1"
+build="$(realpath "$1")"
 seconds="$2"
+cd "$(dirname "$0")/.."
 corpus="$(mktemp -d)"
 trap 'rm -rf "$corpus"' EXIT
 
@@ -13,7 +14,11 @@ for fuzzer in "$build"/fuzz/fuzz_*; do
     [[ -f "$fuzzer" && -x "$fuzzer" ]] || continue
     name="$(basename "$fuzzer")"
     mkdir "$corpus/$name"
-    "$fuzzer" -max_total_time="$seconds" -max_len=2048 -timeout=5 -print_final_stats=1 \
+    arguments=()
+    if [[ -f "fuzz/${name#fuzz_}.dict" ]]; then
+        arguments+=("-dict=fuzz/${name#fuzz_}.dict")
+    fi
+    "$fuzzer" "${arguments[@]}" -max_total_time="$seconds" -max_len=2048 -timeout=5 -print_final_stats=1 \
         -artifact_prefix="$name-" "$corpus/$name" >"$corpus/$name.log" 2>&1 &
     pids+=("$!:$name")
 done

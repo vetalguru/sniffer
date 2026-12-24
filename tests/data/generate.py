@@ -117,6 +117,8 @@ def main():
     packets = home()
     write("home.pcap", packets)
     write("home-big-endian-nano.pcap", packets, endianness=">", nano=True)
+    # tcpdump filters do not look behind VLAN tags and IPv6 extension headers.
+    write("for-tcpdump.pcap", [p for p in packets if not p.haslayer(Dot1Q) and not p.haslayer(IPv6ExtHdrHopByHop)])
     write("raw.pcap", [packets[2].payload, packets[13].payload], linktype=101)
     # As if captured with a snapshot length of 60 bytes.
     short = []

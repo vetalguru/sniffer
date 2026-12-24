@@ -93,6 +93,15 @@ TEST(App, StopsAfterCount)
     EXPECT_EQ(std::ranges::count(out, '\n'), 3);
 }
 
+TEST(App, FiltersPackets)
+{
+    // The words may come as one argument or as several; the count is of matching packets.
+    const std::string expected =
+        "22:13:20.250000 IP 192.0.2.10.40000 > 192.0.2.1.53: DNS 4660+ A? www.example.com. (33)\n";
+    EXPECT_EQ(run({"--utc", "-r", data + "home.pcap", "dst port 53"}).out, expected);
+    EXPECT_EQ(run({"--utc", "-c", "1", "-r", data + "home.pcap", "udp", "and", "port", "53"}).out, expected);
+}
+
 TEST(App, CopiesCaptures)
 {
     const std::string original = readFile(data + "home.pcap");

@@ -94,10 +94,12 @@ Options parseOptions(const std::vector<std::string>& arguments)
             throw Error("unknown option " + storage[static_cast<std::size_t>(optind) - 1]);
         }
     }
-    if(optind < argc)
+    std::string filter;
+    for(auto i = static_cast<std::size_t>(optind); i < storage.size(); ++i)
     {
-        throw Error("unexpected argument \"" + storage[static_cast<std::size_t>(optind)] + "\"");
+        filter += storage[i] + ' ';
     }
+    options.filter = Filter(filter);
     if(options.readFile.empty())
     {
         throw Error("no capture file; use -r <file>");

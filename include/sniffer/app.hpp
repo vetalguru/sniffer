@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "sniffer/filter.hpp"
 #include "sniffer/printer.hpp"
 
 namespace sniffer
@@ -26,8 +27,9 @@ struct Options
     std::string readFile;
     /// Capture file to write instead of printing; "-" is the standard output.
     std::string writeFile;
-    /// Stop after this many packets.
+    /// Stop after this many packets that match the filter.
     std::optional<std::uint64_t> count;
+    Filter filter;
     PrintOptions print;
 };
 

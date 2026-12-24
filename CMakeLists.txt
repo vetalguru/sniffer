@@ -42,6 +42,7 @@ add_library(sniffer_core STATIC
     src/app.cpp
     src/decode.cpp
     src/dns.cpp
+    src/filter.cpp
     src/options.cpp
     src/pcap.cpp
     src/printer.cpp)

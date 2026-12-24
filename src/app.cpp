@@ -14,7 +14,7 @@ namespace sniffer
 namespace
 {
 
-constexpr std::string_view help = R"(Usage: sniffer -r <file> [options]
+constexpr std::string_view help = R"(Usage: sniffer -r <file> [options] [filter]
 
 Shows packets from a capture file.
 
@@ -26,6 +26,13 @@ Shows packets from a capture file.
       --utc            show time in UTC
   -h, --help           show this help
   -V, --version        show the version
+
+The filter is a subset of the tcpdump language:
+  arp, ip, ip6, tcp, udp, icmp, icmp6, igmp, vlan [number], broadcast, multicast
+  [ip|ip6|arp] [src|dst] host <address>      [ip|ip6|arp] [src|dst] net <address>/<bits>
+  [tcp|udp] [src|dst] port <number>          [tcp|udp] [src|dst] portrange <first>-<last>
+  ether [src|dst] host <address>             less <length>, greater <length>
+Join them with "and", "or", "not" and parentheses: "tcp port 80 or 443 and not host 192.0.2.1".
 )";
 
 [[noreturn]] void failToOpen(const std::string& path)
@@ -70,6 +77,11 @@ void process(const Options& options, const Streams& streams)
         {
             break;
         }
+        const Packet packet = decode(*frame);
+        if(!options.filter.matches(packet))
+        {
+            continue;
+        }
         ++packets;
         if(writer)
         {
@@ -77,7 +89,7 @@ void process(const Options& options, const Streams& streams)
         }
         else
         {
-            output << formatPacket(decode(*frame), options.print);
+            output << formatPacket(packet, options.print);
         }
     }
     output.flush();
