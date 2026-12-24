@@ -9,6 +9,8 @@ PKG_VERSION:=0.1.0
 PKG_RELEASE:=1
 
 PKG_MAINTAINER:=Vitalii Shkibtan
+PKG_LICENSE:=MIT
+PKG_LICENSE_FILES:=LICENSE
 PKG_BUILD_PARALLEL:=1
 
 SOURCE_ROOT:=$(CURDIR)/../..
@@ -33,7 +35,8 @@ CMAKE_OPTIONS += -DSNIFFER_BUILD_TESTS=OFF
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
-	$(CP) $(SOURCE_ROOT)/CMakeLists.txt $(SOURCE_ROOT)/include $(SOURCE_ROOT)/src $(PKG_BUILD_DIR)/
+	$(CP) $(SOURCE_ROOT)/CMakeLists.txt $(SOURCE_ROOT)/LICENSE $(SOURCE_ROOT)/include $(SOURCE_ROOT)/src \
+		$(PKG_BUILD_DIR)/
 endef
 
 define Package/sniffer/install
