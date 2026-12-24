@@ -6,7 +6,10 @@
 #include <fstream>
 
 #include "sniffer/error.hpp"
+#include "sniffer/interfaces.hpp"
 #include "sniffer/pcap.hpp"
+#include "sniffer/privileges.hpp"
+#include "sniffer/source.hpp"
 
 namespace sniffer
 {
@@ -14,18 +17,24 @@ namespace sniffer
 namespace
 {
 
-constexpr std::string_view help = R"(Usage: sniffer -r <file> [options] [filter]
+constexpr std::string_view help = R"(Usage: sniffer -i <interface> [options] [filter]
+       sniffer -r <file> [options] [filter]
 
-Shows packets from a capture file.
+Shows packets from a network interface or a capture file. It only reads: nothing is sent or changed.
 
-  -r, --read <file>    read packets from a pcap file, "-" for the standard input
-  -w, --write <file>   write packets to a pcap file instead of printing them, "-" for the standard output
-  -c, --count <n>      stop after n packets
-  -e, --link           show link addresses
-  -x, --hex            show the bytes of each packet
-      --utc            show time in UTC
-  -h, --help           show this help
-  -V, --version        show the version
+  -i, --interface <name>       capture on this interface until Ctrl+C; needs root or CAP_NET_RAW
+  -D, --list-interfaces        list the interfaces
+  -r, --read <file>            read packets from a pcap file, "-" for the standard input
+  -w, --write <file>           write packets to a pcap file instead of printing them, "-" for the standard output
+  -c, --count <n>              stop after n packets
+  -s, --snapshot-length <n>    keep only the first n bytes of each packet
+  -p, --no-promiscuous         do not ask the network card for packets to other machines
+  -Z, --user <name>            user to become after opening the capture as root (nobody), "root" to stay root
+  -e, --link                   show link addresses
+  -x, --hex                    show the bytes of each packet
+      --utc                    show time in UTC
+  -h, --help                   show this help
+  -V, --version                show the version
 
 The filter is a subset of the tcpdump language:
   arp, ip, ip6, tcp, udp, icmp, icmp6, igmp, vlan [number], broadcast, multicast
@@ -35,67 +44,114 @@ The filter is a subset of the tcpdump language:
 Join them with "and", "or", "not" and parentheses: "tcp port 80 or 443 and not host 192.0.2.1".
 )";
 
-[[noreturn]] void failToOpen(const std::string& path)
+void showInterfaces(std::ostream& out)
 {
-    throw Error("cannot open " + path + ": " + std::strerror(errno));
+    for(const Interface& interface : listInterfaces())
+    {
+        out << interface.name << (interface.up ? "" : " (down)");
+        for(const Interface::Address& address : interface.addresses)
+        {
+            out << ' ' << address.address.toString() << '/' << address.prefix;
+        }
+        out << '\n';
+    }
 }
+
+/// Prints packets, or writes them to a capture file.
+class Output
+{
+public:
+    Output(const Options& options, const FrameSource& source, std::ostream& standardOutput)
+        : m_print(options.print)
+        , m_stream(standardOutput)
+    {
+        if(options.writeFile.empty())
+        {
+            return;
+        }
+        if(options.writeFile != "-")
+        {
+            m_file.open(options.writeFile, std::ios::binary);
+            if(!m_file)
+            {
+                throw Error("cannot open " + options.writeFile + ": " + std::strerror(errno));
+            }
+        }
+        m_writer.emplace(m_file.is_open() ? m_file : standardOutput, source.linkType(), source.resolution());
+    }
+
+    void add(const Packet& packet)
+    {
+        if(m_writer)
+        {
+            m_writer->write(packet.frame);
+        }
+        else
+        {
+            m_stream << formatPacket(packet, m_print);
+        }
+    }
+
+    /// Hands over everything that is still buffered.
+    void flush()
+    {
+        m_stream.flush();
+        m_file.flush();
+        if(!m_stream || !m_file)
+        {
+            throw Error("cannot write the output");
+        }
+    }
+
+private:
+    PrintOptions m_print;
+    std::ostream& m_stream;
+    std::ofstream m_file;
+    std::optional<PcapWriter> m_writer;
+};
 
 void process(const Options& options, const Streams& streams)
 {
-    std::ifstream inputFile;
-    if(options.readFile != "-")
+    const bool live = !options.capture.interface.empty();
+    const auto source = live ? openInterface(options.capture) : openFile(options.readFile, streams.in);
+    Output output(options, *source, streams.out);
+    if(live)
     {
-        inputFile.open(options.readFile, std::ios::binary);
-        if(!inputFile)
-        {
-            failToOpen(options.readFile);
-        }
-    }
-    PcapReader reader(options.readFile == "-" ? streams.in : inputFile);
-
-    std::ofstream outputFile;
-    std::optional<PcapWriter> writer;
-    std::ostream& output = options.writeFile.empty() || options.writeFile == "-" ? streams.out : outputFile;
-    if(!options.writeFile.empty())
-    {
-        if(options.writeFile != "-")
-        {
-            outputFile.open(options.writeFile, std::ios::binary);
-            if(!outputFile)
-            {
-                failToOpen(options.writeFile);
-            }
-        }
-        writer.emplace(output, reader.linkType(), reader.resolution());
+        // Everything that needs privileges is open now, and no packet has been parsed yet.
+        dropPrivileges(options.user);
+        streams.err << "listening on " << options.capture.interface << ", stop with Ctrl+C\n";
     }
 
     std::uint64_t packets = 0;
     while(!options.count || packets < *options.count)
     {
-        const auto frame = reader.next();
-        if(!frame)
+        // The output is flushed only when there is nothing to read, so that a burst does not wait for it.
+        Frame frame;
+        ReadResult result = source->next(frame, std::chrono::milliseconds(0));
+        if(result == ReadResult::Timeout)
+        {
+            output.flush();
+            result = source->next(frame, std::nullopt);
+        }
+        if(result == ReadResult::End)
         {
             break;
         }
-        const Packet packet = decode(*frame);
-        if(!options.filter.matches(packet))
+        if(result == ReadResult::Frame)
         {
-            continue;
-        }
-        ++packets;
-        if(writer)
-        {
-            writer->write(*frame);
-        }
-        else
-        {
-            output << formatPacket(packet, options.print);
+            const Packet packet = decode(frame);
+            if(options.filter.matches(packet))
+            {
+                ++packets;
+                output.add(packet);
+            }
         }
     }
     output.flush();
-    if(!output)
+    if(const auto statistics = source->statistics())
     {
-        throw Error("cannot write the output");
+        streams.err << packets << " packets shown, " << statistics->received << " received, "
+                    << statistics->dropped << " lost because the program was too slow\n";
     }
 }
 
@@ -127,7 +183,14 @@ int run(const std::vector<std::string>& arguments, const Streams& streams)
     }
     try
     {
-        process(options, streams);
+        if(options.action == Options::Action::ListInterfaces)
+        {
+            showInterfaces(streams.out);
+        }
+        else
+        {
+            process(options, streams);
+        }
     }
     catch(const std::exception& error)
     {

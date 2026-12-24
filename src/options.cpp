@@ -1,6 +1,7 @@
 #include <array>
 #include <charconv>
 #include <getopt.h>
+#include <limits>
 
 #include "sniffer/app.hpp"
 #include "sniffer/error.hpp"
@@ -13,14 +14,15 @@ namespace
 
 constexpr int utcOption = 1000;
 
-std::uint64_t parseCount(const std::string& text)
+/// Reads a whole number from 1 to `maximum`.
+std::uint64_t parseNumber(const std::string& text, std::uint64_t maximum, const char* meaning)
 {
     std::uint64_t value = 0;
     const char* end = text.data() + text.size();
     const auto [stop, error] = std::from_chars(text.data(), end, value);
-    if(error != std::errc{} || stop != end || value == 0)
+    if(error != std::errc{} || stop != end || value == 0 || value > maximum)
     {
-        throw Error("\"" + text + "\" is not a number of packets");
+        throw Error("\"" + text + "\" is not " + meaning);
     }
     return value;
 }
@@ -29,7 +31,12 @@ std::uint64_t parseCount(const std::string& text)
 
 Options parseOptions(const std::vector<std::string>& arguments)
 {
-    static constexpr std::array<option, 9> longOptions{{
+    static constexpr std::array<option, 14> longOptions{{
+        {"interface", required_argument, nullptr, 'i'},
+        {"list-interfaces", no_argument, nullptr, 'D'},
+        {"no-promiscuous", no_argument, nullptr, 'p'},
+        {"snapshot-length", required_argument, nullptr, 's'},
+        {"user", required_argument, nullptr, 'Z'},
         {"read", required_argument, nullptr, 'r'},
         {"write", required_argument, nullptr, 'w'},
         {"count", required_argument, nullptr, 'c'},
@@ -57,13 +64,30 @@ Options parseOptions(const std::vector<std::string>& arguments)
     optind = 0; // start over: getopt keeps its position between calls
     for(;;)
     {
-        const int result = getopt_long(argc, argv.data(), "+:r:w:c:exhV", longOptions.data(), nullptr);
+        const int result =
+            getopt_long(argc, argv.data(), "+:i:Dps:Z:r:w:c:exhV", longOptions.data(), nullptr);
         if(result == -1)
         {
             break;
         }
         switch(result)
         {
+        case 'i':
+            options.capture.interface = optarg;
+            break;
+        case 'D':
+            options.action = Options::Action::ListInterfaces;
+            return options;
+        case 'p':
+            options.capture.promiscuous = false;
+            break;
+        case 's':
+            options.capture.snapLength = static_cast<std::uint32_t>(
+                parseNumber(optarg, maximumFrameSize, "a length from 1 to 262144"));
+            break;
+        case 'Z':
+            options.user = optarg;
+            break;
         case 'r':
             options.readFile = optarg;
             break;
@@ -71,7 +95,8 @@ Options parseOptions(const std::vector<std::string>& arguments)
             options.writeFile = optarg;
             break;
         case 'c':
-            options.count = parseCount(optarg);
+            options.count =
+                parseNumber(optarg, std::numeric_limits<std::uint64_t>::max(), "a number of packets");
             break;
         case 'e':
             options.print.linkHeader = true;
@@ -100,9 +125,9 @@ Options parseOptions(const std::vector<std::string>& arguments)
         filter += storage[i] + ' ';
     }
     options.filter = Filter(filter);
-    if(options.readFile.empty())
+    if(options.readFile.empty() == options.capture.interface.empty())
     {
-        throw Error("no capture file; use -r <file>");
+        throw Error("choose what to read: -i <interface> or -r <file>");
     }
     return options;
 }

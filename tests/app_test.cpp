@@ -142,11 +142,18 @@ TEST(App, ReportsUnwritableOutput)
     EXPECT_EQ(err.str(), "sniffer: cannot write the output\n");
 }
 
+TEST(App, ListsInterfaces)
+{
+    const Result result = run({"-D"});
+    EXPECT_EQ(result.code, 0);
+    EXPECT_TRUE(result.out.starts_with("lo") || result.out.find("\nlo") != std::string::npos) << result.out;
+}
+
 TEST(App, ExplainsUsage)
 {
     const Result help = run({"--help"});
     EXPECT_EQ(help.code, 0);
-    EXPECT_TRUE(help.out.starts_with("Usage: sniffer"));
+    EXPECT_TRUE(help.out.starts_with("Usage: sniffer -i"));
     EXPECT_TRUE(run({"--version"}).out.starts_with("sniffer "));
     const Result wrong = run({"--nonsense"});
     EXPECT_EQ(wrong.code, 2);

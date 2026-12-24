@@ -13,6 +13,7 @@ add_executable(sniffer_tests
     address_test.cpp
     app_test.cpp
     bytes_test.cpp
+    capture_test.cpp
     decode_test.cpp
     dns_test.cpp
     filter_test.cpp
@@ -21,6 +22,9 @@ add_executable(sniffer_tests
     printer_test.cpp)
 target_compile_definitions(sniffer_tests PRIVATE SNIFFER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(sniffer_tests PRIVATE sniffer_core GTest::gtest_main)
+if(SNIFFER_COVERAGE)
+    target_compile_definitions(sniffer_tests PRIVATE SNIFFER_COVERAGE)
+endif()
 gtest_discover_tests(sniffer_tests DISCOVERY_TIMEOUT 60)
 
 add_test(NAME program_runs COMMAND sniffer --utc -c 1 -r ${CMAKE_CURRENT_SOURCE_DIR}/data/home.pcap)

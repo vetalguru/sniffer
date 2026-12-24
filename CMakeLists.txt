@@ -18,9 +18,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(sniffer_options INTERFACE)
+# Members with default values may be left out of an initializer.
 target_compile_options(sniffer_options INTERFACE
     -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast
-    -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-align
+    -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-align -Wno-missing-field-initializers
     $<$<BOOL:${SNIFFER_WERROR}>:-Werror>)
 if(SNIFFER_SANITIZE)
     set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
@@ -40,12 +41,16 @@ endif()
 add_library(sniffer_core STATIC
     src/address.cpp
     src/app.cpp
+    src/capture.cpp
     src/decode.cpp
     src/dns.cpp
     src/filter.cpp
+    src/interfaces.cpp
     src/options.cpp
     src/pcap.cpp
-    src/printer.cpp)
+    src/printer.cpp
+    src/privileges.cpp
+    src/source.cpp)
 target_include_directories(sniffer_core PUBLIC include)
 target_link_libraries(sniffer_core PUBLIC sniffer_options)
 set_source_files_properties(src/app.cpp PROPERTIES COMPILE_DEFINITIONS SNIFFER_VERSION="${PROJECT_VERSION}")
