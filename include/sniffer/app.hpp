@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+#include <istream>
+#include <optional>
+#include <ostream>
+#include <string>
+#include <vector>
+
+#include "sniffer/printer.hpp"
+
+namespace sniffer
+{
+
+struct Options
+{
+    enum class Action : std::uint8_t
+    {
+        Run,
+        ShowHelp,
+        ShowVersion,
+    };
+
+    Action action = Action::Run;
+    /// Capture file to read; "-" is the standard input.
+    std::string readFile;
+    /// Capture file to write instead of printing; "-" is the standard output.
+    std::string writeFile;
+    /// Stop after this many packets.
+    std::optional<std::uint64_t> count;
+    PrintOptions print;
+};
+
+/// Parses the arguments after the program name. Throws Error with a hint for the user.
+Options parseOptions(const std::vector<std::string>& arguments);
+
+/// Standard streams of the program, replaceable in tests.
+struct Streams
+{
+    std::istream& in;
+    std::ostream& out;
+    std::ostream& err;
+};
+
+/// Runs the program and returns its exit code: 0 for success, 1 for a failure, 2 for wrong usage.
+int run(const std::vector<std::string>& arguments, const Streams& streams);
+
+} // namespace sniffer
