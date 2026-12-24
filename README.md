@@ -126,7 +126,7 @@ ssh -t root@router sniffer monitor -i br-lan
 
 `mvebu-cortexa9` is the target of a Linksys WRT1200AC. `ubus call system board` shows the target and the release of a
 router; the tag is `<target>-<subtarget>-v<release>`. Every CI run also has the package for `mvebu-cortexa9` among its
-artifacts. The program takes about 120 kB and pulls in `libstdcpp`.
+artifacts. The program takes about 160 kB and pulls in `libstdcpp`.
 
 `openwrt/` can be used as a feed too, see the comment in its `Makefile`.
 
