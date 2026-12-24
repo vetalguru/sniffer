@@ -37,7 +37,7 @@ jobs:
         type: [Debug, Release]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev tcpdump
       - run: >
           cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.type }}
           -DSNIFFER_WERROR=ON
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev tcpdump
       - run: >
           cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_SANITIZE=ON
           -DSNIFFER_BUILD_FUZZERS=ON
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev tcpdump
       - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_COVERAGE=ON
       - run: cmake --build build -j "$(nproc)"
       - run: ctest --test-dir build --output-on-failure -j "$(nproc)"

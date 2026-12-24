@@ -63,7 +63,7 @@ TEST(Options, ExplainMistakes)
     EXPECT_EQ(usageError({"-r"}), "option -r needs a value");
     EXPECT_EQ(usageError({"--write"}), "option --write needs a value");
     EXPECT_EQ(usageError({"--nonsense"}), "unknown option --nonsense");
-    EXPECT_EQ(usageError({"-r", "a", "tcp"}), "unexpected argument \"tcp\"");
+    EXPECT_EQ(usageError({"-r", "a", "nonsense"}), "filter: \"nonsense\" is not known");
     for(const auto* count : {"0", "-1", "x", "5x", "", "99999999999999999999"})
     {
         EXPECT_EQ(usageError({"-r", "a", "-c", count}),
