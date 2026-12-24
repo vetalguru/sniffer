@@ -5,9 +5,11 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "live_capture.hpp"
 #include "packet_builder.hpp"
@@ -193,26 +195,50 @@ TEST_F(LiveCapture, IsWatchedLive)
     EXPECT_NE(streams.err.str().find("watching lo"), std::string::npos);
 }
 
+/// Output that does something of its own when it is flushed for the first time.
+class InterruptedOutput : public std::stringbuf
+{
+public:
+    explicit InterruptedOutput(std::function<void()> action)
+        : m_action(std::move(action))
+    {
+    }
+
+protected:
+    int sync() override
+    {
+        if(const auto action = std::exchange(m_action, nullptr))
+        {
+            action();
+        }
+        return 0;
+    }
+
+private:
+    std::function<void()> m_action;
+};
+
 TEST_F(LiveCapture, SaysWhenPacketsWereLost)
 {
     test::blockInterrupt();
-    std::thread sender(
+    // While the table is printed nobody reads, and more comes in than the kernel keeps.
+    InterruptedOutput buffer(
         []
         {
-            // Wait until the capture is open, then flood it faster than it can read.
-            std::this_thread::sleep_for(300ms);
             const std::string big(60'000, 'x');
-            for(int i = 0; i < 20'000; ++i)
+            for(int i = 0; i < 2000; ++i)
             {
                 sendUdp(big);
             }
             kill(getpid(), SIGINT);
         });
+    std::ostream out(&buffer);
     Streams streams;
-    EXPECT_EQ(sniffer::run({"monitor", "-i", "lo", "-Z", "root", "-s", "262144"},
-                           {.in = streams.in, .out = streams.out, .err = streams.err}),
+    const int notReallyTerminal = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    EXPECT_EQ(sniffer::run({"monitor", "-i", "lo", "-Z", "root", "--interval", "1"},
+                           {.in = streams.in, .out = out, .err = streams.err, .terminal = notReallyTerminal}),
               0);
-    sender.join();
+    close(notReallyTerminal);
     EXPECT_NE(streams.err.str().find("packets were lost"), std::string::npos) << streams.err.str();
 }
 
