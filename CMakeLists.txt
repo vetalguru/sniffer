@@ -1,22 +1,54 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.22)
 
-project(Sniffer)
+project(sniffer VERSION 0.1.0 DESCRIPTION "Passive network analyzer" LANGUAGES CXX)
 
-SET(NET_ANALIZER_INCLUDE_DIRECTORIES
-        "${PROJECT_SOURCE_DIR}/include/Protocols"
-        "${PROJECT_SOURCE_DIR}/include/NetworkListener"
-        "${PROJECT_SOURCE_DIR}/include/TrafficHandler"
-)
+if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 
-include_directories(${NET_ANALIZER_INCLUDE_DIRECTORIES})
+option(SNIFFER_BUILD_TESTS "Build the tests (needs GoogleTest)" ${PROJECT_IS_TOP_LEVEL})
+option(SNIFFER_BUILD_FUZZERS "Build the libFuzzer targets (needs clang)" OFF)
+option(SNIFFER_WERROR "Treat compiler warnings as errors" OFF)
+option(SNIFFER_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(SNIFFER_COVERAGE "Build for coverage measurement" OFF)
 
-set(NET_ANALIZER_SOURCES_LIST
-        "${PROJECT_SOURCE_DIR}/src/main.cpp"
-        "${PROJECT_SOURCE_DIR}/src/Protocols/IPv4.cpp"
-        "${PROJECT_SOURCE_DIR}/src/NetworkListener/NetworkListener.cpp"
-        "${PROJECT_SOURCE_DIR}/src/TrafficHandler/EthernetIIHandler.cpp"
-        "${PROJECT_SOURCE_DIR}/src/TrafficHandler/Terminator.cpp"
-)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(${PROJECT_NAME} ${NET_ANALIZER_SOURCES_LIST})
+add_library(sniffer_options INTERFACE)
+target_compile_options(sniffer_options INTERFACE
+    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast
+    -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-align
+    $<$<BOOL:${SNIFFER_WERROR}>:-Werror>)
+if(SNIFFER_SANITIZE)
+    set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    target_compile_options(sniffer_options INTERFACE ${sanitizers})
+    target_link_options(sniffer_options INTERFACE ${sanitizers})
+endif()
+if(SNIFFER_COVERAGE)
+    target_compile_options(sniffer_options INTERFACE --coverage -O0)
+    target_link_options(sniffer_options INTERFACE --coverage)
+endif()
 
+if(SNIFFER_BUILD_FUZZERS)
+    target_compile_options(sniffer_options INTERFACE -fsanitize=fuzzer-no-link)
+    target_link_options(sniffer_options INTERFACE -fsanitize=fuzzer-no-link)
+endif()
+
+add_library(sniffer_core STATIC
+    src/address.cpp
+    src/decode.cpp
+    src/dns.cpp)
+target_include_directories(sniffer_core PUBLIC include)
+target_link_libraries(sniffer_core PUBLIC sniffer_options)
+
+if(SNIFFER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+if(SNIFFER_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
+endif()

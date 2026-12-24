@@ -1,0 +1,34 @@
+#include <array>
+#include <cstdlib>
+
+#include "sniffer/packet.hpp"
+
+using sniffer::LinkType;
+
+/// The first byte chooses the link type, the rest is the frame.
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
+{
+    static constexpr std::array types{LinkType::Ethernet, LinkType::Raw,       LinkType::Null,
+                                      LinkType::LinuxSll, LinkType::LinuxSll2, LinkType::Loop};
+    if(size == 0)
+    {
+        return 0;
+    }
+    const sniffer::Bytes input(data, size);
+    sniffer::Frame frame;
+    frame.linkType = types[input[0] % types.size()];
+    frame.data = input.subspan(1);
+    frame.originalLength = static_cast<std::uint32_t>(frame.data.size());
+
+    const sniffer::Packet packet = sniffer::decode(frame);
+    const sniffer::Bytes payload = packet.payload;
+    const bool inside =
+        payload.empty() || (payload.data() >= frame.data.data() &&
+                            payload.data() + payload.size() <= frame.data.data() + frame.data.size());
+    const bool explained = (packet.problem == sniffer::Problem::None) == packet.problemLayer.empty();
+    if(!inside || !explained)
+    {
+        std::abort();
+    }
+    return 0;
+}

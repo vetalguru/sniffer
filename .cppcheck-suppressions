@@ -1,0 +1,6 @@
+// System headers are not analyzed.
+missingIncludeSystem
+// -Wshadow of the compilers covers what matters here.
+shadowFunction
+// A matter of taste: plain loops are often easier to read.
+useStlAlgorithm

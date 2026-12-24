@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: sudo apt-get update && sudo apt-get install -y clang-format-18 clang-tidy-18 cppcheck libgtest-dev yamllint
+      - run: >
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=Debug
+          -DSNIFFER_BUILD_FUZZERS=ON
+      - run: tools/lint.sh build
+
+  build:
+    name: ${{ matrix.compiler }} ${{ matrix.type }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++-13, g++-14, clang++-18]
+        type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: >
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.type }}
+          -DSNIFFER_WERROR=ON
+      - run: cmake --build build -j "$(nproc)"
+      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: >
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_SANITIZE=ON
+          -DSNIFFER_BUILD_FUZZERS=ON
+      - run: cmake --build build -j "$(nproc)"
+      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+      - name: Fuzz every target for a minute
+        run: tools/fuzz.sh build 60
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_COVERAGE=ON
+      - run: cmake --build build -j "$(nproc)"
+      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+      # Branches that only the compiler sees (exception paths) are not counted; nothing else is left out.
+      - run: >
+          pipx run gcovr==8.4 --root . --filter include/ --filter src/ --gcov-executable gcov-13
+          --exclude-throw-branches --print-summary --fail-under-line 100 --fail-under-branch 95 build
+
+  # Another byte order and another word size than on a PC. The router is a 32-bit ARM.
+  cross:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: big-endian s390x, triplet: s390x-linux-gnu, qemu: qemu-s390x-static }
+          - { name: 32-bit ARM, triplet: arm-linux-gnueabihf, qemu: qemu-arm-static }
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: sudo apt-get update && sudo apt-get install -y googletest qemu-user-static "g++-${{ matrix.triplet }}"
+      - run: >
+          cmake -S . -B build -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_CXX_COMPILER=${{ matrix.triplet }}-g++
+          -DCMAKE_C_COMPILER=${{ matrix.triplet }}-gcc -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.qemu }}
+          -DCMAKE_EXE_LINKER_FLAGS=-static -DSNIFFER_GTEST_SOURCE=/usr/src/googletest -DSNIFFER_WERROR=ON
+      - run: cmake --build build -j "$(nproc)"
+      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+
+  # One name to require before a merge, whatever jobs there are.
+  ci-ok:
+    if: always()
+    needs: [lint, build, sanitizers, coverage, cross]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false
