@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 
 #include "sniffer/packet.hpp"
+#include "sniffer/printer.hpp"
 
 using sniffer::LinkType;
 
@@ -26,7 +28,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         payload.empty() || (payload.data() >= frame.data.data() &&
                             payload.data() + payload.size() <= frame.data.data() + frame.data.size());
     const bool explained = (packet.problem == sniffer::Problem::None) == packet.problemLayer.empty();
-    if(!inside || !explained)
+    const std::string text =
+        sniffer::formatPacket(packet, {.linkHeader = true, .hexDump = true, .utc = true});
+    const bool printable = std::ranges::all_of(text,
+                                               [](char c)
+                                               {
+                                                   return (c >= ' ' && c <= '~') || c == '\n';
+                                               });
+    if(!inside || !explained || !printable)
     {
         std::abort();
     }

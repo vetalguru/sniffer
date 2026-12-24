@@ -11,8 +11,17 @@ include(GoogleTest)
 
 add_executable(sniffer_tests
     address_test.cpp
+    app_test.cpp
     bytes_test.cpp
     decode_test.cpp
-    dns_test.cpp)
+    dns_test.cpp
+    options_test.cpp
+    pcap_test.cpp
+    printer_test.cpp)
+target_compile_definitions(sniffer_tests PRIVATE SNIFFER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(sniffer_tests PRIVATE sniffer_core GTest::gtest_main)
 gtest_discover_tests(sniffer_tests DISCOVERY_TIMEOUT 60)
+
+add_test(NAME program_runs COMMAND sniffer --utc -c 1 -r ${CMAKE_CURRENT_SOURCE_DIR}/data/home.pcap)
+set_tests_properties(program_runs PROPERTIES
+    PASS_REGULAR_EXPRESSION "^22:13:20\\.000000 ARP who-has 192\\.0\\.2\\.1 tell 192\\.0\\.2\\.10\n$")

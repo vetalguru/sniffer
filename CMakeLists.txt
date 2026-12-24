@@ -39,10 +39,20 @@ endif()
 
 add_library(sniffer_core STATIC
     src/address.cpp
+    src/app.cpp
     src/decode.cpp
-    src/dns.cpp)
+    src/dns.cpp
+    src/options.cpp
+    src/pcap.cpp
+    src/printer.cpp)
 target_include_directories(sniffer_core PUBLIC include)
 target_link_libraries(sniffer_core PUBLIC sniffer_options)
+set_source_files_properties(src/app.cpp PROPERTIES COMPILE_DEFINITIONS SNIFFER_VERSION="${PROJECT_VERSION}")
+
+add_executable(sniffer src/main.cpp)
+target_link_libraries(sniffer PRIVATE sniffer_core)
+include(GNUInstallDirs)
+install(TARGETS sniffer)
 
 if(SNIFFER_BUILD_TESTS)
     enable_testing()
