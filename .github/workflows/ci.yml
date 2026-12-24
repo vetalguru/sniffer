@@ -42,7 +42,7 @@ jobs:
           cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.type }}
           -DSNIFFER_WERROR=ON
       - run: cmake --build build -j "$(nproc)"
-      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+      - run: sudo SNIFFER_REQUIRE_CAPTURE=1 ctest --test-dir build --output-on-failure -j "$(nproc)"
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -53,7 +53,7 @@ jobs:
           cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_SANITIZE=ON
           -DSNIFFER_BUILD_FUZZERS=ON
       - run: cmake --build build -j "$(nproc)"
-      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+      - run: sudo SNIFFER_REQUIRE_CAPTURE=1 ctest --test-dir build --output-on-failure -j "$(nproc)"
       - name: Fuzz every target for a minute
         run: tools/fuzz.sh build 60
 
@@ -62,14 +62,18 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - run: sudo apt-get update && sudo apt-get install -y libgtest-dev tcpdump
-      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_COVERAGE=ON
-      - run: cmake --build build -j "$(nproc)"
-      - run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+      - run: cmake -S . -B /tmp/build -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Debug -DSNIFFER_COVERAGE=ON
+      - run: cmake --build /tmp/build -j "$(nproc)"
+      # Tests that give up root still have to write their coverage data.
+      - run: |
+          chmod -R a+rwX /tmp/build
+          umask 0
+          sudo SNIFFER_REQUIRE_CAPTURE=1 ctest --test-dir /tmp/build --output-on-failure -j "$(nproc)"
       # Not counted: exception paths that the compiler adds, and lines that hold only a brace. No code is left out.
       - run: >
           pipx run gcovr==8.4 --root . --filter include/ --filter src/ --gcov-executable gcov-13
           --exclude-throw-branches --exclude-noncode-lines --print-summary
-          --fail-under-line 100 --fail-under-branch 93 build
+          --fail-under-line 100 --fail-under-branch 93 /tmp/build
 
   # Another byte order and another word size than on a PC. The router is a 32-bit ARM.
   cross:

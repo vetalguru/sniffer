@@ -13,6 +13,7 @@ add_executable(sniffer_tests
     address_test.cpp
     app_test.cpp
     bytes_test.cpp
+    capture_test.cpp
     decode_test.cpp
     dns_test.cpp
     filter_test.cpp

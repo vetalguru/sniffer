@@ -2,16 +2,41 @@
 
 Passive network analyzer for Linux. It only reads traffic: it never sends or changes a packet.
 
-It decodes Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6 and DNS, and reads and writes pcap files. Live
-capture and a home network monitor come next.
+It decodes Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6 and DNS, captures live and
+reads and writes pcap files. A home network monitor comes next.
 
 ```console
-$ sniffer -r capture.pcap
+$ sudo sniffer -i eth0
 22:13:20.000000 ARP who-has 192.0.2.1 tell 192.0.2.10
 22:13:20.125000 ARP 192.0.2.1 is-at 00:00:5e:00:53:ff
 22:13:20.250000 IP 192.0.2.10.40000 > 192.0.2.1.53: DNS 4660+ A? www.example.com. (33)
 22:13:20.375000 IP 192.0.2.1.53 > 192.0.2.10.40000: DNS 4660 A? www.example.com. -> CNAME cdn.example.net., A 198.51.100.20 (108)
 22:13:20.500000 IP 192.0.2.10.50000 > 198.51.100.20.443: Flags [S], seq 1000, win 8192, length 0
+```
+
+## Capture
+
+```sh
+sniffer -D                              # list the interfaces
+sudo sniffer -i eth0                    # until Ctrl+C
+sudo sniffer -i eth0 -w capture.pcap    # to a file for later, or for Wireshark
+sniffer -r capture.pcap
+```
+
+Capturing needs root or `CAP_NET_RAW`. The privileges are given up as soon as the capture is open and before the first
+packet is parsed: root becomes `nobody` (`-Z` chooses another user), capabilities are dropped. To capture without root:
+
+```sh
+sudo setcap cap_net_raw+ep sniffer
+```
+
+There is no libpcap underneath: the program uses a Linux packet socket itself. Ethernet, loopback and tunnel interfaces
+without a link header (WireGuard, OpenVPN, Tailscale) are supported.
+
+`-` stands for the standard streams, so a capture can come from another machine:
+
+```sh
+ssh router tcpdump -i br-lan -U -w - | sniffer -r -
 ```
 
 ## Filters

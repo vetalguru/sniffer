@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "sniffer/capture.hpp"
 #include "sniffer/filter.hpp"
 #include "sniffer/printer.hpp"
 
@@ -20,9 +21,14 @@ struct Options
         Run,
         ShowHelp,
         ShowVersion,
+        ListInterfaces,
     };
 
     Action action = Action::Run;
+    /// Interface to capture on. Its name is empty when a file is read.
+    CaptureOptions capture;
+    /// User to become once the capture is open, when started by root.
+    std::string user = "nobody";
     /// Capture file to read; "-" is the standard input.
     std::string readFile;
     /// Capture file to write instead of printing; "-" is the standard output.

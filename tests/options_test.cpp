@@ -50,16 +50,32 @@ TEST(Options, HaveShortAndLongForms)
     }
 }
 
+TEST(Options, DescribeCapture)
+{
+    const Options plain = parseOptions({"-i", "eth0"});
+    EXPECT_EQ(plain.capture.interface, "eth0");
+    EXPECT_EQ(plain.capture.snapLength, 262144U);
+    EXPECT_TRUE(plain.capture.promiscuous);
+    EXPECT_EQ(plain.user, "nobody");
+    const Options full = parseOptions({"--interface=eth0", "-p", "-s", "128", "--user", "capture"});
+    EXPECT_FALSE(full.capture.promiscuous);
+    EXPECT_EQ(full.capture.snapLength, 128U);
+    EXPECT_EQ(full.user, "capture");
+}
+
 TEST(Options, AskForHelpAndVersion)
 {
     EXPECT_EQ(parseOptions({"-h"}).action, Options::Action::ShowHelp);
     EXPECT_EQ(parseOptions({"--help", "--nonsense"}).action, Options::Action::ShowHelp);
     EXPECT_EQ(parseOptions({"-V"}).action, Options::Action::ShowVersion);
+    EXPECT_EQ(parseOptions({"-D"}).action, Options::Action::ListInterfaces);
 }
 
 TEST(Options, ExplainMistakes)
 {
-    EXPECT_EQ(usageError({}), "no capture file; use -r <file>");
+    EXPECT_EQ(usageError({}), "choose what to read: -i <interface> or -r <file>");
+    EXPECT_EQ(usageError({"-r", "a", "-i", "eth0"}), "choose what to read: -i <interface> or -r <file>");
+    EXPECT_EQ(usageError({"-i", "eth0", "-s", "262145"}), "\"262145\" is not a length from 1 to 262144");
     EXPECT_EQ(usageError({"-r"}), "option -r needs a value");
     EXPECT_EQ(usageError({"--write"}), "option --write needs a value");
     EXPECT_EQ(usageError({"--nonsense"}), "unknown option --nonsense");
