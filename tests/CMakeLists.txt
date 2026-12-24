@@ -12,6 +12,7 @@ include(GoogleTest)
 add_executable(sniffer_tests
     address_test.cpp
     app_test.cpp
+    application_test.cpp
     bytes_test.cpp
     capture_test.cpp
     decode_test.cpp
@@ -22,6 +23,8 @@ add_executable(sniffer_tests
     options_test.cpp
     pcap_test.cpp
     printer_test.cpp
+    protocols_test.cpp
+    quic_test.cpp
     report_test.cpp
     traffic_test.cpp)
 target_compile_definitions(sniffer_tests PRIVATE SNIFFER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")

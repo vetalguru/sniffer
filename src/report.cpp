@@ -41,19 +41,20 @@ std::string addressOf(const Device& device)
     return (v4 != device.addresses.end() ? *v4 : device.addresses.front()).toString();
 }
 
-/// The name from the DHCP server, or one from DNS, or nothing.
-std::string nameOf(const Device& device, const AddressNames& dns, const DeviceNames& names)
+/// The name from the lease file, the one the device told the DHCP server, one from DNS, or nothing.
+std::string nameOf(const Device& device, const Traffic& traffic, const DeviceNames& leases)
 {
-    if(device.mac)
+    for(const DeviceNames* names : {&leases, &traffic.deviceNames()})
     {
-        if(const auto found = names.find(*device.mac); found != names.end())
+        const auto found = names->find(device.mac.value_or(MacAddress()));
+        if(found != names->end())
         {
             return found->second;
         }
     }
     for(const IpAddress& address : device.addresses)
     {
-        if(std::string name = dns.find(address); !name.empty())
+        if(std::string name = traffic.names().find(address); !name.empty())
         {
             return name;
         }
@@ -67,8 +68,7 @@ std::string describePeer(const Peer& peer, const Traffic& traffic, const DeviceN
     if(peer.address)
     {
         const Device* device = traffic.find(*peer.address);
-        text =
-            device != nullptr ? nameOf(*device, traffic.names(), names) : traffic.names().find(*peer.address);
+        text = device != nullptr ? nameOf(*device, traffic, names) : traffic.names().find(*peer.address);
         if(text.empty())
         {
             text = peer.address->toString();
@@ -108,7 +108,7 @@ std::string formatRow(std::string_view name, std::string_view sent, std::string_
 std::string formatDevice(const Device& device, const Traffic& traffic, const DeviceNames& names,
                          const std::string& rate, std::size_t peers)
 {
-    const std::string name = nameOf(device, traffic.names(), names);
+    const std::string name = nameOf(device, traffic, names);
     const std::string address = addressOf(device);
     std::string text = formatRow(name.empty() ? address : name + " (" + address + ')',
                                  formatBytes(device.volume.sent), formatBytes(device.volume.received), rate);

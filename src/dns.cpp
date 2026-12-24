@@ -7,6 +7,8 @@
 #include <string_view>
 #include <utility>
 
+#include "sniffer/text.hpp"
+
 namespace sniffer
 {
 
@@ -224,6 +226,37 @@ std::optional<DnsRecord> readRecord(Bytes message, Reader& reader)
     return record;
 }
 
+std::string responseCodeName(std::uint8_t code)
+{
+    static constexpr std::array<Name, 5> names{
+        {{1, "FormErr"}, {2, "ServFail"}, {3, "NXDomain"}, {4, "NotImp"}, {5, "Refused"}}};
+    const std::string_view name = findName(names, code);
+    return name.empty() ? "error " + std::to_string(code) : std::string(name);
+}
+
+std::string describeAnswers(const DnsMessage& message)
+{
+    if(message.responseCode != 0)
+    {
+        return ' ' + responseCodeName(message.responseCode);
+    }
+    std::string text;
+    for(const DnsRecord& record : message.answers)
+    {
+        text += text.empty() ? " " : ", ";
+        if(message.questions.empty()) // mDNS answers do not repeat the question
+        {
+            text += record.name + ' ';
+        }
+        text += dnsTypeName(record.type);
+        if(!record.text.empty())
+        {
+            text += ' ' + record.text;
+        }
+    }
+    return text.empty() && message.complete ? " no answer" : text;
+}
+
 } // namespace
 
 std::optional<DnsMessage> parseDns(Bytes data)
@@ -269,6 +302,34 @@ std::optional<DnsMessage> parseDns(Bytes data)
         message.answers.push_back(std::move(*record));
     }
     return message;
+}
+
+std::optional<std::string> parseDnsName(Bytes data)
+{
+    Reader reader(data);
+    return readName(data, reader);
+}
+
+std::string describeDns(const DnsMessage& message)
+{
+    std::string text = "DNS " + std::to_string(message.identifier);
+    if(!message.response && message.recursionDesired)
+    {
+        text += '+';
+    }
+    for(const DnsQuestion& question : message.questions)
+    {
+        text += ' ' + dnsTypeName(question.type) + "? " + question.name;
+    }
+    if(message.response)
+    {
+        text += " ->" + describeAnswers(message);
+    }
+    if(message.truncated || !message.complete)
+    {
+        text += " [incomplete]";
+    }
+    return text;
 }
 
 std::string dnsTypeName(std::uint16_t type)

@@ -5,7 +5,6 @@
 #include <ctime>
 #include <string_view>
 
-#include "sniffer/dns.hpp"
 #include "sniffer/text.hpp"
 
 namespace sniffer
@@ -78,70 +77,14 @@ std::string describeTcp(const Tcp& tcp)
     return text + ", win " + std::to_string(tcp.window) + ", length " + std::to_string(tcp.payloadLength);
 }
 
-std::string responseCodeName(std::uint8_t code)
+std::string describeUdp(const Udp& udp, const std::optional<Application>& application)
 {
-    static constexpr std::array<Name, 5> names{
-        {{1, "FormErr"}, {2, "ServFail"}, {3, "NXDomain"}, {4, "NotImp"}, {5, "Refused"}}};
-    const std::string_view name = findName(names, code);
-    return name.empty() ? "error " + std::to_string(code) : std::string(name);
-}
-
-std::string describeAnswers(const DnsMessage& message)
-{
-    if(message.responseCode != 0)
+    const std::string length = std::to_string(udp.payloadLength);
+    if(application && application->dns)
     {
-        return ' ' + responseCodeName(message.responseCode);
+        return application->text + " (" + length + ')';
     }
-    std::string text;
-    for(const DnsRecord& record : message.answers)
-    {
-        text += text.empty() ? " " : ", ";
-        if(message.questions.empty()) // mDNS answers do not repeat the question
-        {
-            text += record.name + ' ';
-        }
-        text += dnsTypeName(record.type);
-        if(!record.text.empty())
-        {
-            text += ' ' + record.text;
-        }
-    }
-    return text.empty() && message.complete ? " no answer" : text;
-}
-
-std::string describeDns(const DnsMessage& message, std::uint32_t length)
-{
-    std::string text = "DNS " + std::to_string(message.identifier);
-    if(!message.response && message.recursionDesired)
-    {
-        text += '+';
-    }
-    for(const DnsQuestion& question : message.questions)
-    {
-        text += ' ' + dnsTypeName(question.type) + "? " + question.name;
-    }
-    if(message.response)
-    {
-        text += " ->" + describeAnswers(message);
-    }
-    if(message.truncated || !message.complete)
-    {
-        text += " [incomplete]";
-    }
-    return text + " (" + std::to_string(length) + ')';
-}
-
-std::string describeUdp(const Udp& udp, Bytes payload)
-{
-    if(isDnsPort(udp.sourcePort) || isDnsPort(udp.destinationPort))
-    {
-        const auto message = parseDns(payload);
-        if(message)
-        {
-            return describeDns(*message, udp.payloadLength);
-        }
-    }
-    return "UDP, length " + std::to_string(udp.payloadLength);
+    return (application ? application->text : "UDP") + ", length " + length;
 }
 
 std::string describeIcmpType(const Icmp& icmp, bool v4)
@@ -210,7 +153,7 @@ std::string describeIcmp(const Icmp& icmp, const Ip& ip)
     return text + ", length " + std::to_string(ip.payloadLength);
 }
 
-std::string describeIp(const Packet& packet, const Ip& ip)
+std::string describeIp(const Packet& packet, const Ip& ip, const std::optional<Application>& application)
 {
     std::string source = ip.source.toString();
     std::string destination = ip.destination.toString();
@@ -219,13 +162,13 @@ std::string describeIp(const Packet& packet, const Ip& ip)
     {
         source += '.' + std::to_string(tcp->sourcePort);
         destination += '.' + std::to_string(tcp->destinationPort);
-        text = describeTcp(*tcp);
+        text = describeTcp(*tcp) + (application ? ": " + application->text : "");
     }
     else if(const Udp* udp = packet.udp())
     {
         source += '.' + std::to_string(udp->sourcePort);
         destination += '.' + std::to_string(udp->destinationPort);
-        text = describeUdp(*udp, packet.payload);
+        text = describeUdp(*udp, application);
     }
     else if(const Icmp* icmp = packet.icmp())
     {
@@ -287,12 +230,12 @@ std::string formatTime(Timestamp time, bool utc)
                   static_cast<int>(microseconds.count()));
 }
 
-std::string describe(const Packet& packet)
+std::string describe(const Packet& packet, const std::optional<Application>& application)
 {
     std::string text;
     if(const Ip* ip = packet.ip())
     {
-        text = describeIp(packet, *ip);
+        text = describeIp(packet, *ip, application);
     }
     else if(const Arp* arp = packet.arp())
     {
@@ -338,7 +281,8 @@ std::string hexDump(Bytes data)
     return text;
 }
 
-std::string formatPacket(const Packet& packet, const PrintOptions& options)
+std::string formatPacket(const Packet& packet, const std::optional<Application>& application,
+                         const PrintOptions& options)
 {
     std::string text = formatTime(packet.frame.time, options.utc) + ' ';
     if(options.linkHeader && (packet.ip() != nullptr || packet.arp() != nullptr))
@@ -346,7 +290,7 @@ std::string formatPacket(const Packet& packet, const PrintOptions& options)
         text += linkAddresses(packet.link) + ", " + etherTypeName(packet.link.type) + ", length " +
                 std::to_string(packet.frame.originalLength) + ": ";
     }
-    text += describe(packet) + '\n';
+    text += describe(packet, application) + '\n';
     if(options.hexDump)
     {
         text += hexDump(packet.frame.data);

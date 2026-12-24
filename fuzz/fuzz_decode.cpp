@@ -28,8 +28,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         payload.empty() || (payload.data() >= frame.data.data() &&
                             payload.data() + payload.size() <= frame.data.data() + frame.data.size());
     const bool explained = (packet.problem == sniffer::Problem::None) == packet.problemLayer.empty();
-    const std::string text =
-        sniffer::formatPacket(packet, {.linkHeader = true, .hexDump = true, .utc = true});
+    const std::string text = sniffer::formatPacket(packet, sniffer::Dissector().inspect(packet),
+                                                   {.linkHeader = true, .hexDump = true, .utc = true});
     const bool printable = std::ranges::all_of(text,
                                                [](char c)
                                                {

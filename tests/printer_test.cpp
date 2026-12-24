@@ -17,14 +17,16 @@ namespace
 std::string describeV4(unsigned protocol, const Buffer& payload)
 {
     const Buffer data = test::ethernet(0x0800, test::ipV4(protocol, payload));
-    const std::string text = describe(decode(test::frame(data)));
+    const auto packet = decode(test::frame(data));
+    const std::string text = describe(packet, sniffer::Dissector().inspect(packet));
     return text.substr(text.find(": ") + 2);
 }
 
 std::string describeV6(unsigned protocol, const Buffer& payload)
 {
     const Buffer data = test::ethernet(0x86DD, test::ipV6(protocol, payload));
-    const std::string text = describe(decode(test::frame(data)));
+    const auto packet = decode(test::frame(data));
+    const std::string text = describe(packet, sniffer::Dissector().inspect(packet));
     return text.substr(text.find(": ") + 2);
 }
 

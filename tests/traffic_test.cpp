@@ -23,7 +23,10 @@ Traffic homeTraffic()
 void add(Traffic& traffic, const Buffer& data, sniffer::LinkType linkType = sniffer::LinkType::Ethernet)
 {
     const auto packet = sniffer::decode(test::frame(data, linkType));
-    traffic.learnNames(packet);
+    if(const auto application = sniffer::Dissector().inspect(packet))
+    {
+        traffic.learnNames(packet, *application);
+    }
     traffic.add(packet);
 }
 

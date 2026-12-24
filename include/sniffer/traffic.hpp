@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "sniffer/address.hpp"
+#include "sniffer/application.hpp"
 #include "sniffer/names.hpp"
 #include "sniffer/packet.hpp"
 
@@ -81,13 +82,16 @@ public:
     /// Addresses in `localNetworks` belong to devices, all others to the outside.
     explicit Traffic(std::vector<IpNetwork> localNetworks);
 
-    /// Takes the names of addresses out of a DNS answer. Other packets are ignored.
-    void learnNames(const Packet& packet);
+    /// Remembers the names in DNS answers, in the first packets of TLS, QUIC and HTTP connections, and in
+    /// DHCP.
+    void learnNames(const Packet& packet, const Application& application);
     void add(const Packet& packet);
     void startInterval();
 
     [[nodiscard]] const std::vector<Device>& devices() const { return m_devices; }
     [[nodiscard]] const AddressNames& names() const { return m_names; }
+    /// Names that devices gave themselves in DHCP.
+    [[nodiscard]] const DeviceNames& deviceNames() const { return m_deviceNames; }
     /// Everything that was seen, each frame once.
     [[nodiscard]] std::uint64_t bytes() const { return m_bytes; }
     /// Bytes of IP packets that no known device sent or received.
@@ -109,6 +113,7 @@ private:
     std::unordered_map<Key, std::size_t> m_index;
     std::unordered_map<IpAddress, std::size_t> m_addresses;
     AddressNames m_names;
+    DeviceNames m_deviceNames;
     std::uint64_t m_bytes = 0;
     std::uint64_t m_unassigned = 0;
 };
