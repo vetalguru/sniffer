@@ -33,6 +33,13 @@
 #include "sniffer/interfaces.hpp"
 #include "sniffer/privileges.hpp"
 
+#ifdef SNIFFER_COVERAGE
+extern "C"
+{
+#include <gcov.h>
+}
+#endif
+
 using sniffer::Capture;
 using sniffer::Descriptor;
 using sniffer::Error;
@@ -53,7 +60,13 @@ int inChild(const Function& function)
     const pid_t child = fork();
     if(child == 0)
     {
-        std::exit(function()); // NOLINT(concurrency-mt-unsafe): the child has one thread
+        const int code = function();
+#ifdef SNIFFER_COVERAGE
+        __gcov_dump();
+#endif
+        // Without the leak check of the sanitizer: it cannot look into a process that has given up its
+        // privileges.
+        _exit(code);
     }
     int status = 0;
     waitpid(child, &status, 0);
