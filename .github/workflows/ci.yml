@@ -70,9 +70,10 @@ jobs:
           umask 0
           sudo SNIFFER_REQUIRE_CAPTURE=1 ctest --test-dir /tmp/build --output-on-failure -j "$(nproc)"
       # Not counted: exception paths that the compiler adds, and lines that hold only a brace. No code is left out.
+      # An inline function has a copy in every object file, but only one of them runs: merge them.
       - run: >
-          pipx run gcovr==8.4 --root . --filter include/ --filter src/ --gcov-executable gcov-13
-          --exclude-throw-branches --exclude-noncode-lines --print-summary
+          pipx run gcovr==8.9 --root . --filter include/ --filter src/ --gcov-executable gcov-13
+          --exclude-throw-branches --exclude-noncode-lines --merge-lines --print-summary
           --fail-under-line 100 --fail-under-branch 93 /tmp/build
 
   # Another byte order and another word size than on a PC. The router is a 32-bit ARM.

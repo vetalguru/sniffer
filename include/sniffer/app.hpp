@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <istream>
 #include <optional>
@@ -7,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "sniffer/address.hpp"
 #include "sniffer/capture.hpp"
 #include "sniffer/filter.hpp"
 #include "sniffer/printer.hpp"
@@ -14,17 +17,29 @@
 namespace sniffer
 {
 
+struct MonitorOptions
+{
+    /// Networks whose addresses count as devices; those of the interface if there are none.
+    std::vector<IpNetwork> localNetworks;
+    /// Lease file of dnsmasq with the names of devices.
+    std::string leases;
+    std::chrono::seconds interval{2};
+    /// Peers shown for each device.
+    std::size_t peers = 5;
+};
+
 struct Options
 {
     enum class Action : std::uint8_t
     {
-        Run,
+        ShowPackets,
+        Monitor,
         ShowHelp,
         ShowVersion,
         ListInterfaces,
     };
 
-    Action action = Action::Run;
+    Action action = Action::ShowPackets;
     /// Interface to capture on. Its name is empty when a file is read.
     CaptureOptions capture;
     /// User to become once the capture is open, when started by root.
@@ -36,6 +51,7 @@ struct Options
     /// Stop after this many packets that match the filter.
     std::optional<std::uint64_t> count;
     Filter filter;
+    MonitorOptions monitor;
     PrintOptions print;
 };
 
@@ -48,6 +64,8 @@ struct Streams
     std::istream& in;
     std::ostream& out;
     std::ostream& err;
+    /// Descriptor of the terminal that `out` writes to, or -1 if it is not a terminal.
+    int terminal = -1;
 };
 
 /// Runs the program and returns its exit code: 0 for success, 1 for a failure, 2 for wrong usage.

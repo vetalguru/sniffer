@@ -2,47 +2,17 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <ctime>
-#include <span>
 #include <string_view>
 
 #include "sniffer/dns.hpp"
+#include "sniffer/text.hpp"
 
 namespace sniffer
 {
 
 namespace
 {
-
-/// printf into a string, for numbers in a fixed layout.
-template <typename... Arguments>
-std::string format(const char* pattern, Arguments... arguments)
-{
-    std::array<char, 64> buffer{};
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,cert-err33-c): the results are short
-    std::snprintf(buffer.data(), buffer.size(), pattern, arguments...);
-    return buffer.data();
-}
-
-struct Name
-{
-    unsigned number;
-    std::string_view text;
-};
-
-/// Finds the text for a number, or an empty string.
-std::string_view findName(std::span<const Name> names, unsigned number)
-{
-    for(const Name& name : names)
-    {
-        if(name.number == number)
-        {
-            return name.text;
-        }
-    }
-    return {};
-}
 
 std::string etherTypeName(std::uint16_t type)
 {
@@ -60,28 +30,6 @@ std::string etherTypeName(std::uint16_t type)
     }
     const std::string_view name = findName(names, type);
     return "ethertype " + (name.empty() ? format("0x%04x", type) : std::string(name));
-}
-
-std::string ipProtocolName(std::uint8_t protocol)
-{
-    static constexpr std::array<Name, 16> names{{{ip_protocol::hopByHop, "hop-by-hop options"},
-                                                 {ip_protocol::routing, "routing header"},
-                                                 {ip_protocol::fragment, "fragment header"},
-                                                 {ip_protocol::authentication, "authentication header"},
-                                                 {ip_protocol::destinationOptions, "destination options"},
-                                                 {ip_protocol::icmp, "ICMP"},
-                                                 {ip_protocol::igmp, "IGMP"},
-                                                 {ip_protocol::tcp, "TCP"},
-                                                 {ip_protocol::udp, "UDP"},
-                                                 {47, "GRE"},
-                                                 {ip_protocol::esp, "ESP"},
-                                                 {ip_protocol::icmpV6, "ICMP6"},
-                                                 {ip_protocol::noNextHeader, "no next header"},
-                                                 {89, "OSPF"},
-                                                 {112, "VRRP"},
-                                                 {132, "SCTP"}}};
-    const std::string_view name = findName(names, protocol);
-    return name.empty() ? "protocol " + std::to_string(protocol) : std::string(name);
 }
 
 std::string optionalAddress(const std::optional<MacAddress>& address)

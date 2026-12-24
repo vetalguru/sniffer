@@ -136,6 +136,24 @@ bool IpAddress::isMulticast() const
     return isV4() ? (m_bytes[0] & 0xF0U) == 0xE0U : m_bytes[0] == 0xFF;
 }
 
+bool IpAddress::isBroadcast() const
+{
+    return isV4() && std::ranges::all_of(bytes(),
+                                         [](std::uint8_t byte)
+                                         {
+                                             return byte == 0xFF;
+                                         });
+}
+
+bool IpAddress::isUnspecified() const
+{
+    return std::ranges::all_of(bytes(),
+                               [](std::uint8_t byte)
+                               {
+                                   return byte == 0;
+                               });
+}
+
 std::string IpAddress::toString() const
 {
     std::array<char, INET6_ADDRSTRLEN> buffer{};

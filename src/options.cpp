@@ -12,7 +12,15 @@ namespace sniffer
 namespace
 {
 
-constexpr int utcOption = 1000;
+/// Options without a short form.
+enum LongOption : std::uint16_t
+{
+    Utc = 1000,
+    Local,
+    Leases,
+    Peers,
+    Interval,
+};
 
 /// Reads a whole number from 1 to `maximum`.
 std::uint64_t parseNumber(const std::string& text, std::uint64_t maximum, const char* meaning)
@@ -31,7 +39,7 @@ std::uint64_t parseNumber(const std::string& text, std::uint64_t maximum, const 
 
 Options parseOptions(const std::vector<std::string>& arguments)
 {
-    static constexpr std::array<option, 14> longOptions{{
+    static constexpr std::array<option, 18> longOptions{{
         {"interface", required_argument, nullptr, 'i'},
         {"list-interfaces", no_argument, nullptr, 'D'},
         {"no-promiscuous", no_argument, nullptr, 'p'},
@@ -42,14 +50,21 @@ Options parseOptions(const std::vector<std::string>& arguments)
         {"count", required_argument, nullptr, 'c'},
         {"link", no_argument, nullptr, 'e'},
         {"hex", no_argument, nullptr, 'x'},
-        {"utc", no_argument, nullptr, utcOption},
+        {"utc", no_argument, nullptr, Utc},
+        {"local", required_argument, nullptr, Local},
+        {"leases", required_argument, nullptr, Leases},
+        {"peers", required_argument, nullptr, Peers},
+        {"interval", required_argument, nullptr, Interval},
         {"help", no_argument, nullptr, 'h'},
         {"version", no_argument, nullptr, 'V'},
         {nullptr, 0, nullptr, 0},
     }};
+    // Enough for the headers and for DNS answers, which give the names. A router should not copy more.
+    constexpr std::uint32_t monitorSnapLength = 1600;
     // getopt wants a writable argv that starts with the program name and ends with a null pointer.
+    const bool monitor = !arguments.empty() && arguments.front() == "monitor";
     std::vector<std::string> storage{"sniffer"};
-    storage.insert(storage.end(), arguments.begin(), arguments.end());
+    storage.insert(storage.end(), arguments.begin() + (monitor ? 1 : 0), arguments.end());
     std::vector<char*> argv;
     argv.reserve(storage.size() + 1);
     // cppcheck-suppress constVariableReference; getopt takes pointers to non-const
@@ -61,6 +76,12 @@ Options parseOptions(const std::vector<std::string>& arguments)
     const auto argc = static_cast<int>(storage.size());
 
     Options options;
+    options.action = monitor ? Options::Action::Monitor : Options::Action::ShowPackets;
+    if(monitor)
+    {
+        options.capture.snapLength = monitorSnapLength;
+    }
+    bool misplaced = false;
     optind = 0; // start over: getopt keeps its position between calls
     for(;;)
     {
@@ -70,6 +91,9 @@ Options parseOptions(const std::vector<std::string>& arguments)
         {
             break;
         }
+        const bool forMonitor = result >= Local && result <= Interval;
+        const bool forPackets = result == 'w' || result == 'e' || result == 'x' || result == Utc;
+        misplaced = misplaced || (monitor ? forPackets : forMonitor);
         switch(result)
         {
         case 'i':
@@ -104,8 +128,25 @@ Options parseOptions(const std::vector<std::string>& arguments)
         case 'x':
             options.print.hexDump = true;
             break;
-        case utcOption:
+        case Utc:
             options.print.utc = true;
+            break;
+        case Local:
+            if(const auto network = IpNetwork::parse(optarg))
+            {
+                options.monitor.localNetworks.push_back(*network);
+                break;
+            }
+            throw Error('"' + std::string(optarg) + "\" is not a network");
+        case Leases:
+            options.monitor.leases = optarg;
+            break;
+        case Peers:
+            options.monitor.peers = parseNumber(optarg, 1000, "a number of peers from 1 to 1000");
+            break;
+        case Interval:
+            options.monitor.interval =
+                std::chrono::seconds(parseNumber(optarg, 3600, "a number of seconds from 1 to 3600"));
             break;
         case 'h':
             options.action = Options::Action::ShowHelp;
@@ -118,6 +159,11 @@ Options parseOptions(const std::vector<std::string>& arguments)
         default:
             throw Error("unknown option " + storage[static_cast<std::size_t>(optind) - 1]);
         }
+    }
+    if(misplaced)
+    {
+        throw Error(monitor ? "-w, -e, -x and --utc do not work with \"monitor\""
+                            : "--local, --leases, --peers and --interval are for \"sniffer monitor\"");
     }
     std::string filter;
     for(auto i = static_cast<std::size_t>(optind); i < storage.size(); ++i)

@@ -81,6 +81,16 @@ TEST(IpAddress, KnowsMulticast)
     EXPECT_FALSE(ip("fe80::1").isMulticast());
 }
 
+TEST(IpAddress, KnowsSpecialAddresses)
+{
+    EXPECT_TRUE(ip("255.255.255.255").isBroadcast());
+    EXPECT_FALSE(ip("255.255.255.0").isBroadcast());
+    EXPECT_FALSE(ip("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff").isBroadcast());
+    EXPECT_TRUE(ip("0.0.0.0").isUnspecified());
+    EXPECT_TRUE(ip("::").isUnspecified());
+    EXPECT_FALSE(ip("::1").isUnspecified());
+}
+
 TEST(IpAddress, KeepsFamiliesApart)
 {
     // Same bytes, different family.

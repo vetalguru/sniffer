@@ -26,7 +26,7 @@ std::string usageError(const std::vector<std::string>& arguments)
 TEST(Options, HaveDefaults)
 {
     const Options options = parseOptions({"-r", "in.pcap"});
-    EXPECT_EQ(options.action, Options::Action::Run);
+    EXPECT_EQ(options.action, Options::Action::ShowPackets);
     EXPECT_EQ(options.readFile, "in.pcap");
     EXPECT_TRUE(options.writeFile.empty());
     EXPECT_FALSE(options.count);
@@ -61,6 +61,27 @@ TEST(Options, DescribeCapture)
     EXPECT_FALSE(full.capture.promiscuous);
     EXPECT_EQ(full.capture.snapLength, 128U);
     EXPECT_EQ(full.user, "capture");
+}
+
+TEST(Options, DescribeMonitor)
+{
+    const Options plain = parseOptions({"monitor", "-i", "br-lan"});
+    EXPECT_EQ(plain.action, Options::Action::Monitor);
+    EXPECT_EQ(plain.capture.snapLength, 1600U);
+    EXPECT_EQ(plain.monitor.peers, 5U);
+    EXPECT_EQ(plain.monitor.interval.count(), 2);
+    const Options full =
+        parseOptions({"monitor", "-i", "br-lan", "-s", "200", "--peers", "9", "--interval=10", "--leases",
+                      "leases", "--local", "192.0.2.0/24", "tcp"});
+    EXPECT_EQ(full.capture.snapLength, 200U);
+    EXPECT_EQ(full.monitor.peers, 9U);
+    EXPECT_EQ(full.monitor.interval.count(), 10);
+    EXPECT_EQ(full.monitor.leases, "leases");
+    EXPECT_EQ(full.monitor.localNetworks.size(), 1U);
+    EXPECT_EQ(usageError({"monitor", "-r", "a", "--local", "home"}), "\"home\" is not a network");
+    EXPECT_EQ(usageError({"monitor", "-r", "a", "-x"}), "-w, -e, -x and --utc do not work with \"monitor\"");
+    EXPECT_EQ(usageError({"-r", "a", "--peers", "3"}),
+              "--local, --leases, --peers and --interval are for \"sniffer monitor\"");
 }
 
 TEST(Options, AskForHelpAndVersion)
