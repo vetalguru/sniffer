@@ -74,6 +74,24 @@ Nothing has to be installed on the router if it has tcpdump:
 ssh router tcpdump -i br-lan -s 1600 -U -w - | sniffer monitor -r - --local 192.168.1.0/24
 ```
 
+### On an OpenWrt router
+
+On the router itself the monitor sees the traffic of the whole network with the internet, and the names from its DHCP
+server. The package is built with the official SDK image, so it needs Docker:
+
+```sh
+tools/build_openwrt.sh mvebu-cortexa9-v24.10.6 out
+scp -O out/sniffer_*.ipk root@router:/tmp/
+ssh root@router 'opkg update && opkg install /tmp/sniffer_*.ipk'
+ssh -t root@router sniffer monitor -i br-lan
+```
+
+`mvebu-cortexa9` is the target of a Linksys WRT1200AC. `ubus call system board` shows the target and the release of a
+router; the tag is `<target>-<subtarget>-v<release>`. Every CI run also has the package for `mvebu-cortexa9` among its
+artifacts. The program takes about 120 kB and pulls in `libstdcpp`.
+
+`openwrt/` can be used as a feed too, see the comment in its `Makefile`.
+
 ## Filters
 
 A filter chooses packets in a subset of the tcpdump language:
