@@ -1,5 +1,4 @@
-# Build project directory
-build/
-
-# QtCreator local project settings
+/build*/
+/CMakeUserPresets.json
 *.user
+__pycache__/
