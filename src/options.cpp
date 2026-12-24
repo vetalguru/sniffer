@@ -142,7 +142,8 @@ Options parseOptions(const std::vector<std::string>& arguments)
             options.monitor.leases = optarg;
             break;
         case Peers:
-            options.monitor.peers = parseNumber(optarg, 1000, "a number of peers from 1 to 1000");
+            options.monitor.peers =
+                static_cast<std::size_t>(parseNumber(optarg, 1000, "a number of peers from 1 to 1000"));
             break;
         case Interval:
             options.monitor.interval =
