@@ -7,6 +7,7 @@
 
 #include "sniffer/error.hpp"
 #include "sniffer/interfaces.hpp"
+#include "sniffer/monitor.hpp"
 #include "sniffer/pcap.hpp"
 #include "sniffer/privileges.hpp"
 #include "sniffer/source.hpp"
@@ -19,8 +20,10 @@ namespace
 
 constexpr std::string_view help = R"(Usage: sniffer -i <interface> [options] [filter]
        sniffer -r <file> [options] [filter]
+       sniffer monitor -i <interface> | -r <file> [options] [filter]
 
 Shows packets from a network interface or a capture file. It only reads: nothing is sent or changed.
+"monitor" shows a table instead: which device talks to whom, and how much.
 
   -i, --interface <name>       capture on this interface until Ctrl+C; needs root or CAP_NET_RAW
   -D, --list-interfaces        list the interfaces
@@ -35,6 +38,12 @@ Shows packets from a network interface or a capture file. It only reads: nothing
       --utc                    show time in UTC
   -h, --help                   show this help
   -V, --version                show the version
+
+For "monitor" only:
+      --local <address>/<bits> network whose addresses are devices, may be repeated (networks of the interface)
+      --leases <file>          names of devices from the DHCP server dnsmasq (/tmp/dhcp.leases, if it is there)
+      --peers <n>              peers shown for each device (5)
+      --interval <seconds>     time between updates on a terminal (2)
 
 The filter is a subset of the tcpdump language:
   arp, ip, ip6, tcp, udp, icmp, icmp6, igmp, vlan [number], broadcast, multicast
@@ -110,7 +119,7 @@ private:
     std::optional<PcapWriter> m_writer;
 };
 
-void process(const Options& options, const Streams& streams)
+void showPackets(const Options& options, const Streams& streams)
 {
     const bool live = !options.capture.interface.empty();
     const auto source = live ? openInterface(options.capture) : openFile(options.readFile, streams.in);
@@ -187,9 +196,13 @@ int run(const std::vector<std::string>& arguments, const Streams& streams)
         {
             showInterfaces(streams.out);
         }
+        else if(options.action == Options::Action::Monitor)
+        {
+            runMonitor(options, streams);
+        }
         else
         {
-            process(options, streams);
+            showPackets(options, streams);
         }
     }
     catch(const std::exception& error)

@@ -55,6 +55,10 @@ public:
     [[nodiscard]] bool isV4() const { return m_size == v4Size; }
     [[nodiscard]] Bytes bytes() const { return Bytes(m_bytes).first(m_size); }
     [[nodiscard]] bool isMulticast() const;
+    /// True for 255.255.255.255.
+    [[nodiscard]] bool isBroadcast() const;
+    /// True for 0.0.0.0 and ::, which a device uses while it has no address.
+    [[nodiscard]] bool isUnspecified() const;
     [[nodiscard]] std::string toString() const;
 
     auto operator<=>(const IpAddress&) const = default;

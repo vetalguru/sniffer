@@ -3,7 +3,7 @@
 Passive network analyzer for Linux. It only reads traffic: it never sends or changes a packet.
 
 It decodes Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6 and DNS, captures live and
-reads and writes pcap files. A home network monitor comes next.
+reads and writes pcap files. `sniffer monitor` shows which device of a home network talks to whom, and how much.
 
 ```console
 $ sudo sniffer -i eth0
@@ -37,6 +37,41 @@ without a link header (WireGuard, OpenVPN, Tailscale) are supported.
 
 ```sh
 ssh router tcpdump -i br-lan -U -w - | sniffer -r -
+```
+
+## Monitor
+
+```console
+$ sudo sniffer monitor -i br-lan
+0:05:12, 1.2 GB seen, 2 devices
+
+DEVICE                                             SENT   RECEIVED           NOW
+laptop (192.0.2.10)                             25.1 MB     1.1 GB   31.4 Mbit/s
+  www.example.com TCP 443                       20.4 MB     1.0 GB
+  198.51.100.7 UDP 443                           3.9 MB    88.2 MB
+  others                                       801.3 kB     4.0 MB
+phone (192.0.2.11)                               2.0 MB    61.9 MB             -
+  shop.example.com TCP 443                       1.9 MB    61.9 MB
+  others                                        88.0 kB    12.1 kB
+```
+
+The table is refreshed until Ctrl+C, then the total stays. Without a terminal only the total is printed. It works on files
+too: `sniffer monitor -r capture.pcap`.
+
+- **Devices** are the addresses in the networks of the interface, or in `--local` networks. They are told apart by their
+  link addresses, so the IPv4 and IPv6 addresses of a device count together. Names come from the lease file of dnsmasq.
+- **Peers** get their names from DNS answers that pass by. The monitor itself never asks. A device that uses DNS over
+  HTTPS or TLS hides the names, and its peers are shown as addresses.
+- Tables have limits, so forged addresses cannot fill the memory.
+
+The monitor sees only what passes the machine it runs on: the whole network's internet traffic on the router, or one
+computer's own traffic elsewhere. Two wired devices on the same switch talk past the router. With flow offloading the
+router forwards most packets past the bridge, so capture on it shows only a part.
+
+Nothing has to be installed on the router if it has tcpdump:
+
+```sh
+ssh router tcpdump -i br-lan -s 1600 -U -w - | sniffer monitor -r - --local 192.168.1.0/24
 ```
 
 ## Filters

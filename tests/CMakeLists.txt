@@ -17,9 +17,13 @@ add_executable(sniffer_tests
     decode_test.cpp
     dns_test.cpp
     filter_test.cpp
+    monitor_test.cpp
+    names_test.cpp
     options_test.cpp
     pcap_test.cpp
-    printer_test.cpp)
+    printer_test.cpp
+    report_test.cpp
+    traffic_test.cpp)
 target_compile_definitions(sniffer_tests PRIVATE SNIFFER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(sniffer_tests PRIVATE sniffer_core GTest::gtest_main)
 if(SNIFFER_COVERAGE)

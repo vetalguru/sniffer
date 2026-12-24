@@ -46,11 +46,16 @@ add_library(sniffer_core STATIC
     src/dns.cpp
     src/filter.cpp
     src/interfaces.cpp
+    src/monitor.cpp
+    src/names.cpp
     src/options.cpp
     src/pcap.cpp
     src/printer.cpp
     src/privileges.cpp
-    src/source.cpp)
+    src/report.cpp
+    src/source.cpp
+    src/text.cpp
+    src/traffic.cpp)
 target_include_directories(sniffer_core PUBLIC include)
 target_link_libraries(sniffer_core PUBLIC sniffer_options)
 set_source_files_properties(src/app.cpp PROPERTIES COMPILE_DEFINITIONS SNIFFER_VERSION="${PROJECT_VERSION}")
