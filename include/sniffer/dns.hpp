@@ -69,6 +69,12 @@ struct DnsMessage
 /// Returns nothing if there is not even a whole header.
 std::optional<DnsMessage> parseDns(Bytes data);
 
+/// Parses a single name without compression, as DHCPv6 has it.
+std::optional<std::string> parseDnsName(Bytes data);
+
+/// "DNS 4660+ A? www.example.com."
+std::string describeDns(const DnsMessage& message);
+
 /// "A", "AAAA", or "TYPE123" for an unknown type.
 std::string dnsTypeName(std::uint16_t type);
 

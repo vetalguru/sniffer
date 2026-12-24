@@ -67,7 +67,7 @@ TEST(Options, DescribeMonitor)
 {
     const Options plain = parseOptions({"monitor", "-i", "br-lan"});
     EXPECT_EQ(plain.action, Options::Action::Monitor);
-    EXPECT_EQ(plain.capture.snapLength, 1600U);
+    EXPECT_EQ(plain.capture.snapLength, 4096U);
     EXPECT_EQ(plain.monitor.peers, 5U);
     EXPECT_EQ(plain.monitor.interval.count(), 2);
     const Options full =

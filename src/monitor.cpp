@@ -9,6 +9,7 @@
 #include <optional>
 #include <sys/ioctl.h>
 
+#include "sniffer/application.hpp"
 #include "sniffer/error.hpp"
 #include "sniffer/interfaces.hpp"
 #include "sniffer/names.hpp"
@@ -99,7 +100,10 @@ public:
             if(result == ReadResult::Frame)
             {
                 const Packet packet = decode(frame);
-                m_traffic.learnNames(packet);
+                if(const auto application = m_dissector.inspect(packet))
+                {
+                    m_traffic.learnNames(packet, *application);
+                }
                 if(m_options.filter.matches(packet))
                 {
                     ++packets;
@@ -154,6 +158,7 @@ private:
     const Streams& m_streams;
     bool m_live;
     std::unique_ptr<FrameSource> m_source;
+    Dissector m_dissector;
     Traffic m_traffic;
     LeaseFile m_leases;
     /// Time since the start, and when the current interval began.

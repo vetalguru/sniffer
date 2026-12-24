@@ -21,17 +21,21 @@ void AddressNames::learn(const DnsMessage& message)
             continue;
         }
         name.pop_back(); // the final dot
-        const auto [entry, added] = m_names.insert_or_assign(*record.address, std::move(name));
-        if(!added)
-        {
-            continue;
-        }
-        m_order.push_back(entry->first);
-        if(m_order.size() > maximumCount)
-        {
-            m_names.erase(m_order.front());
-            m_order.pop_front();
-        }
+        learn(*record.address, std::move(name));
+    }
+}
+
+void AddressNames::learn(const IpAddress& address, std::string name)
+{
+    if(!m_names.insert_or_assign(address, std::move(name)).second)
+    {
+        return;
+    }
+    m_order.push_back(address);
+    if(m_order.size() > maximumCount)
+    {
+        m_names.erase(m_order.front());
+        m_order.pop_front();
     }
 }
 

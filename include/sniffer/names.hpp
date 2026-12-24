@@ -12,7 +12,7 @@
 namespace sniffer
 {
 
-/// Names of addresses, learned from DNS answers that pass by. No query is ever sent.
+/// Names of addresses, learned from packets that pass by. No query is ever sent.
 class AddressNames
 {
 public:
@@ -21,6 +21,7 @@ public:
     /// Remembers the addresses of an answer under the name that was asked for, which says more than the names
     /// of the servers behind it. mDNS answers carry no question; there the record has the name.
     void learn(const DnsMessage& message);
+    void learn(const IpAddress& address, std::string name);
 
     /// Returns the last name seen for the address, without the final dot, or an empty string.
     [[nodiscard]] std::string find(const IpAddress& address) const;

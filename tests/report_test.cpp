@@ -111,7 +111,8 @@ TEST_F(ReportTable, UsesNamesFromDns)
             Buffer().u16(1).u16(0x8000).u16(0).u16(1).u32(0).name(name).u16(1).u16(1).u32(60).u16(4).append(
                 test::ip(address).bytes());
         const Buffer data = test::ethernet(0x0800, test::ipV4(17, test::udp(53, 40000, dns)));
-        traffic.learnNames(sniffer::decode(test::frame(data)));
+        const auto packet = sniffer::decode(test::frame(data));
+        traffic.learnNames(packet, sniffer::Dissector().inspect(packet).value());
     };
     learn("nas.local", "192.0.2.10");
     learn("a-very-long-name-that-does-not-fit-into-the-table.example.com", "203.0.113.1");

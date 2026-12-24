@@ -5,6 +5,7 @@
 #include <exception>
 #include <fstream>
 
+#include "sniffer/application.hpp"
 #include "sniffer/error.hpp"
 #include "sniffer/interfaces.hpp"
 #include "sniffer/monitor.hpp"
@@ -97,7 +98,7 @@ public:
         }
         else
         {
-            m_stream << formatPacket(packet, m_print);
+            m_stream << formatPacket(packet, m_dissector.inspect(packet), m_print);
         }
     }
 
@@ -114,6 +115,7 @@ public:
 
 private:
     PrintOptions m_print;
+    Dissector m_dissector;
     std::ostream& m_stream;
     std::ofstream m_file;
     std::optional<PcapWriter> m_writer;

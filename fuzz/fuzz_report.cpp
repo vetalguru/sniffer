@@ -8,6 +8,7 @@
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
 {
     sniffer::Traffic traffic({sniffer::IpNetwork({}, 1)});
+    sniffer::Dissector dissector;
     sniffer::Reader reader({data, size});
     while(reader.remaining() > 2)
     {
@@ -16,7 +17,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         frame.data = reader.take(std::min(length, reader.remaining()));
         frame.originalLength = static_cast<std::uint32_t>(length);
         const auto packet = sniffer::decode(frame);
-        traffic.learnNames(packet);
+        if(const auto application = dissector.inspect(packet))
+        {
+            traffic.learnNames(packet, *application);
+        }
         traffic.add(packet);
     }
     const std::string report = sniffer::formatReport(traffic, {}, {.total = std::chrono::seconds(1)}, 3);

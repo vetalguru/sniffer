@@ -70,6 +70,15 @@ TEST(Monitor, SumsUpFile)
     EXPECT_EQ(streams.err.str(), "");
 }
 
+TEST(Monitor, NamesPeersAndDevicesByTheirProtocols)
+{
+    Streams streams;
+    EXPECT_EQ(sniffer::run({"monitor", "-r", data + "protocols.pcap", "--local", "192.0.2.0/24"},
+                           {.in = streams.in, .out = streams.out, .err = streams.err}),
+              0);
+    EXPECT_EQ(streams.out.str(), readFile(data + "protocols-monitor.txt"));
+}
+
 TEST(Monitor, CountsOnlyWhatTheFilterChooses)
 {
     Streams streams;

@@ -59,8 +59,9 @@ Options parseOptions(const std::vector<std::string>& arguments)
         {"version", no_argument, nullptr, 'V'},
         {nullptr, 0, nullptr, 0},
     }};
-    // Enough for the headers and for DNS answers, which give the names. A router should not copy more.
-    constexpr std::uint32_t monitorSnapLength = 1600;
+    // Enough for DNS answers and for the start of TLS connections, which give the names, even when the
+    // network card joins packets. A router should not copy more.
+    constexpr std::uint32_t monitorSnapLength = 4096;
     // getopt wants a writable argv that starts with the program name and ends with a null pointer.
     const bool monitor = !arguments.empty() && arguments.front() == "monitor";
     std::vector<std::string> storage{"sniffer"};

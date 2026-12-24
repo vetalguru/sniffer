@@ -41,6 +41,7 @@ endif()
 add_library(sniffer_core STATIC
     src/address.cpp
     src/app.cpp
+    src/application.cpp
     src/capture.cpp
     src/decode.cpp
     src/dns.cpp
@@ -52,6 +53,12 @@ add_library(sniffer_core STATIC
     src/pcap.cpp
     src/printer.cpp
     src/privileges.cpp
+    src/protocols/binary.cpp
+    src/protocols/dhcp.cpp
+    src/protocols/quic.cpp
+    src/protocols/quic_keys.cpp
+    src/protocols/text_message.cpp
+    src/protocols/tls.cpp
     src/report.cpp
     src/source.cpp
     src/text.cpp

@@ -81,6 +81,14 @@ TEST(App, PrintsCutPackets)
     EXPECT_EQ(run({"--utc", "-r", data + "snaplen.pcap"}).out, readFile(data + "snaplen.txt"));
 }
 
+TEST(App, PrintsProtocolsWithoutSecrets)
+{
+    const Result result = run({"--utc", "-r", data + "protocols.pcap"});
+    EXPECT_EQ(result.out, readFile(data + "protocols.txt"));
+    EXPECT_EQ(result.out.find("hunter2"), std::string::npos);
+    EXPECT_NE(readFile(data + "protocols.pcap").find("hunter2"), std::string::npos) << "nothing was tested";
+}
+
 TEST(App, PrintsLinkHeadersAndBytes)
 {
     EXPECT_EQ(run({"--utc", "-e", "-x", "-r", data + "raw.pcap"}).out, readFile(data + "raw-link-hex.txt"));

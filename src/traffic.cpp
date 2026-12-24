@@ -74,16 +74,23 @@ void Traffic::count(Device& device, const Peer& peer, const Volume& volume)
     device.peers[peer] += volume;
 }
 
-void Traffic::learnNames(const Packet& packet)
+void Traffic::learnNames(const Packet& packet, const Application& application)
 {
     const Udp* udp = packet.udp();
-    if(udp == nullptr || !isDnsPort(udp->sourcePort))
+    // Only answers that come from the port of a DNS server count.
+    if(application.dns && udp != nullptr && isDnsPort(udp->sourcePort))
     {
-        return;
+        m_names.learn(*application.dns);
     }
-    if(const auto message = parseDns(packet.payload))
+    const Ip* ip = packet.ip();
+    if(ip != nullptr && !application.serverName.empty())
     {
-        m_names.learn(*message);
+        m_names.learn(ip->destination, application.serverName);
+    }
+    if(application.device && !application.deviceName.empty() &&
+       (m_deviceNames.size() < maximumDevices || m_deviceNames.contains(*application.device)))
+    {
+        m_deviceNames.insert_or_assign(*application.device, application.deviceName);
     }
 }
 
